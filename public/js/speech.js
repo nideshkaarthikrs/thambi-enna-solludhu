@@ -8,8 +8,14 @@ import { PHRASES } from './content.js';
 // Average level above this (dBFS) means the room is too noisy to score.
 export const NOISE_THRESHOLD_DB = -35;
 
+// Pause after the app's own voice before opening the mic, so its tail isn't captured.
+export const ECHO_GUARD_MS = 300;
+export const echoGuard = () => sleep(ECHO_GUARD_MS);
+
 const NOISE_WINDOW_MS = 500;
 const AUDIO_LOAD_TIMEOUT_MS = 2000;
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- Environment detection -------------------------------------------------
 export function detectSupport() {
@@ -25,8 +31,6 @@ export function detectSupport() {
 // ---- Speech bubble hook (last-resort text output) --------------------------
 let bubbleHandler = () => {};
 export function setBubbleHandler(fn) { bubbleHandler = fn || (() => {}); }
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---- Phrase helpers --------------------------------------------------------
 function fillText(template, params = {}, romanized = false) {

@@ -5,7 +5,7 @@ import { SOUNDS, UI, LANGUAGES, ASK_KEYWORDS, PRACTICE, getSound } from './conte
 import { score } from './scorer.js';
 import * as store from './storage.js';
 import {
-  NOISE_THRESHOLD_DB, detectSupport, setBubbleHandler,
+  NOISE_THRESHOLD_DB, echoGuard, detectSupport, setBubbleHandler,
   speak, speakText, stopSpeaking, checkRoomNoise, listenOnce, stopListening,
 } from './speech.js';
 
@@ -330,8 +330,10 @@ async function getOutcome(s, word) {
   if (!support.secure || !support.mic) return envError(s, 'insecure');
   if (!support.recognition) return envError(s, 'unsupported');
 
-  // 1. Noise check (mic opened then released before recognition starts).
+  // 1. Echo guard, then noise check (mic opened then released before recognition starts).
   setStatus('checking');
+  await echoGuard();
+  guard(s);
   const noise = await checkRoomNoise();
   guard(s);
   if (noise.error) return envError(s, noise.error);
