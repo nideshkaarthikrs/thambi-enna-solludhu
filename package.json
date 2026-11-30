@@ -6,7 +6,8 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "generate-audio": "node scripts/generate-audio.mjs"
   },
   "engines": { "node": ">=20" },
   "dependencies": {
