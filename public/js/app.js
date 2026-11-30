@@ -7,7 +7,7 @@ import * as store from './storage.js';
 import { buildSetupCheck } from './debug.js';
 import {
   getNoiseThreshold, echoGuard, detectSupport, setBubbleHandler,
-  speak, speakText, stopSpeaking, checkRoomNoise, listenOnce, stopListening,
+  speak, speakText, stopSpeaking, checkRoomNoise, listenOnce, stopListening, preloadAudio,
 } from './speech.js';
 
 // ---- Tiny DOM helper -------------------------------------------------------
@@ -233,7 +233,7 @@ function setStatus(kind, { demo = false, extra = null } = {}) {
   ui.status.replaceChildren(
     h('div', { class: `circle ${kind}`, 'aria-hidden': 'true' }, icon),
     h('div', { class: 'status-label' }, ta, h('small', null, demo && kind === 'listening' ? 'Demo: pick an answer below' : en)),
-    extra,
+    ...(extra ? [extra] : []),
   );
 }
 
@@ -730,6 +730,7 @@ function init() {
   if (new URLSearchParams(location.search).get('demo') === '1') setDemo(true);
   if (new URLSearchParams(location.search).get('debug') === '1') goDebug();
   else goHome();
+  preloadAudio().catch(() => {});
 }
 
 try {

@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "generate-audio": "node scripts/generate-audio.mjs"
+    "generate-audio": "node scripts/generate-audio.mjs",
+    "trim-audio": "node scripts/trim-audio.mjs",
+    "generate-audio:mac": "node scripts/generate-audio-macos.mjs"
   },
   "engines": { "node": ">=20" },
   "dependencies": {

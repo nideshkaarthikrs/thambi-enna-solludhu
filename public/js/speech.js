@@ -21,7 +21,7 @@ export const ECHO_GUARD_MS = 300;
 export const echoGuard = () => sleep(ECHO_GUARD_MS);
 
 const NOISE_WINDOW_MS = 500;
-const AUDIO_LOAD_TIMEOUT_MS = 2000;
+const AUDIO_LOAD_TIMEOUT_MS = 5000;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -94,6 +94,12 @@ export function loadManifest() {
   return manifestPromise;
 }
 
+// Warm every listed clip in the background so playback never waits on the network.
+export async function preloadAudio() {
+  const listed = await loadManifest();
+  for (const f of listed) loadAudio(`audio/${f}`);
+}
+
 // ---- Pre-recorded audio ----------------------------------------------------
 const available = new Map(); // url -> HTMLAudioElement | false
 let currentAudio = null;
@@ -113,10 +119,11 @@ function loadAudio(url) {
     try {
       const a = new Audio();
       a.preload = 'auto';
+      // Wait until the clip is buffered enough to play through; starting on the
+      // first loaded frame makes slow loads stutter or cut off.
       a.addEventListener('canplaythrough', () => finish(a), { once: true });
-      a.addEventListener('loadeddata', () => finish(a), { once: true });
       a.addEventListener('error', () => finish(false), { once: true });
-      setTimeout(() => finish(false), AUDIO_LOAD_TIMEOUT_MS);
+      setTimeout(() => finish(a.readyState >= 3 ? a : false), AUDIO_LOAD_TIMEOUT_MS);
       a.src = url;
       a.load();
     } catch {
@@ -181,21 +188,54 @@ async function findVoice(prefix) {
   return voices.find((v) => v.lang && v.lang.toLowerCase().startsWith(prefix)) || null;
 }
 
+// Browser voices often read punctuation aloud ("exclamation point", "dot") or
+// choke on symbols (even commas). Keep only letters/digits separated by spaces.
+const TAMIL_DIGITS = { 0: 'பூஜ்யம்', 1: 'ஒன்று', 2: 'இரண்டு', 3: 'மூன்று', 4: 'நான்கு', 5: 'ஐந்து',
+  6: 'ஆறு', 7: 'ஏழு', 8: 'எட்டு', 9: 'ஒன்பது' };
+export function cleanForTTS(text, lang = 'ta') {
+  let t = String(text);
+  if (lang.startsWith('ta')) t = t.replace(/\d+/g, (n) => (n.length === 1 ? TAMIL_DIGITS[n] : n));
+  return t
+    .replace(/[\p{Extended_Pictographic}️]/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+let keepAlive = null;
 function utter(text, voice, lang, rate) {
+  text = cleanForTTS(text, voice.lang || lang);
+  if (!text) return Promise.resolve(true);
   return new Promise((resolve) => {
     let done = false;
-    const finish = (ok) => { if (!done) { done = true; resolve(ok); } };
+    let started = false;
+    const timers = [];
+    const finish = (ok) => {
+      if (done) return;
+      done = true;
+      timers.forEach(clearTimeout);
+      resolve(ok);
+    };
+    const bail = () => { try { window.speechSynthesis.cancel(); } catch { /* ignore */ } finish(false); };
     try {
       const u = new SpeechSynthesisUtterance(text);
       u.voice = voice;
       u.lang = voice.lang || lang;
       u.rate = rate;
+      u.onstart = () => { started = true; };
       u.onend = () => finish(true);
-      u.onerror = () => finish(false);
-      setTimeout(() => { try { window.speechSynthesis.cancel(); } catch { /* ignore */ } finish(false); },
-        3000 + text.length * 250 / rate);
+      u.onerror = (ev) => {
+        if (ev && ev.error !== 'canceled' && ev.error !== 'interrupted') console.warn('TTS error', ev.error, voice.name);
+        finish(false);
+      };
+      // A voice that never starts is silent/broken: give up quickly instead of stalling the lesson.
+      timers.push(setTimeout(() => { if (!started) bail(); }, 1200));
+      // Hard cap in case onend never fires.
+      timers.push(setTimeout(bail, 2500 + text.length * 120 / rate));
+      keepAlive = u; // Chrome may GC an utterance mid-speech and never fire onend
       window.speechSynthesis.cancel();
-      window.speechSynthesis.speak(u);
+      // speak() right after cancel() is silently dropped in some Chrome builds
+      timers.push(setTimeout(() => { try { window.speechSynthesis.speak(u); } catch { finish(false); } }, 60));
     } catch {
       finish(false);
     }
