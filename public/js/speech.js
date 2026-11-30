@@ -61,6 +61,27 @@ function audioUrls(phraseId, params = {}) {
   return urls;
 }
 
+// ---- Audio manifest --------------------------------------------------------
+// Only files listed in public/audio/manifest.json are ever requested, so missing
+// recordings cause no 404s. Missing or empty manifest = skip to speech synthesis.
+let manifestPromise = null;
+export function loadManifest() {
+  if (!manifestPromise) {
+    manifestPromise = (async () => {
+      try {
+        const res = await fetch('audio/manifest.json', { cache: 'no-cache' });
+        if (!res.ok) return new Set();
+        const data = await res.json();
+        const list = Array.isArray(data) ? data : data && data.files;
+        return new Set(Array.isArray(list) ? list.filter((f) => typeof f === 'string') : []);
+      } catch {
+        return new Set();
+      }
+    })();
+  }
+  return manifestPromise;
+}
+
 // ---- Pre-recorded audio ----------------------------------------------------
 const available = new Map(); // url -> HTMLAudioElement | false
 let currentAudio = null;
@@ -116,6 +137,8 @@ function playAudio(audio, rate) {
 async function tryRecorded(phraseId, params, rate, e) {
   const urls = audioUrls(phraseId, params);
   if (!urls) return false;
+  const listed = await loadManifest();
+  if (!listed.size || urls.some((u) => !listed.has(u.replace(/^audio\//, '')))) return false;
   const loaded = await Promise.all(urls.map(loadAudio));
   if (loaded.some((a) => !a)) return false;
   for (const a of loaded) {

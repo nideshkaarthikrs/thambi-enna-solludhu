@@ -40,3 +40,7 @@ The letter name, used inside `close` and the summary: `sound_ka.mp3` (க), `sou
 ## English-word replies (15)
 
 The English meaning, used in the "Aamaa, adhu {english} dhaan" reply: `en_kaakkaa.mp3`, `en_kaal.mp3`, `en_kan.mp3`, `en_kudai.mp3`, `en_karadi.mp3`, `en_rayil.mp3`, `en_raajaa.mp3`, `en_rojaa.mp3`, `en_maram.mp3`, `en_rasam.mp3`, `en_laddu.mp3`, `en_paal.mp3`, `en_malai.mp3`, `en_nilaa.mp3`, `en_ilai.mp3`
+
+## Manifest
+
+`manifest.json` lists the files that exist (`{"files": ["welcome.mp3", ...]}`). The app only requests listed files, so unlisted ones cause no 404s. After adding or removing recordings, regenerate it with `npm run generate-audio -- --manifest-only` (or edit it by hand).
