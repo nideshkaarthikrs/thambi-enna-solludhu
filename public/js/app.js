@@ -4,8 +4,9 @@
 import { SOUNDS, UI, LANGUAGES, ASK_KEYWORDS, PRACTICE, getSound } from './content.js';
 import { score } from './scorer.js';
 import * as store from './storage.js';
+import { buildSetupCheck } from './debug.js';
 import {
-  NOISE_THRESHOLD_DB, echoGuard, detectSupport, setBubbleHandler,
+  getNoiseThreshold, echoGuard, detectSupport, setBubbleHandler,
   speak, speakText, stopSpeaking, checkRoomNoise, listenOnce, stopListening,
 } from './speech.js';
 
@@ -39,6 +40,7 @@ const state = {
   session: null,
   banners: new Map(),
   demoResolve: null,
+  cleanup: null,
 };
 
 class Interrupt extends Error {
@@ -170,6 +172,7 @@ function interrupt(s, cmd) {
 }
 
 function stopEverything() {
+  if (state.cleanup) { try { state.cleanup(); } catch { /* ignore */ } state.cleanup = null; }
   const s = state.session;
   if (s) { s.dead = true; releaseWaiters(s); }
   state.session = null;
@@ -337,7 +340,7 @@ async function getOutcome(s, word) {
   const noise = await checkRoomNoise();
   guard(s);
   if (noise.error) return envError(s, noise.error);
-  if (noise.db > NOISE_THRESHOLD_DB) return { kind: 'noisy' };
+  if (noise.db > getNoiseThreshold()) return { kind: 'noisy' };
 
   // 2. Listen (4 s window; only speech inside it is scored).
   setStatus('listening');
@@ -691,6 +694,15 @@ function highlight(el) {
   setTimeout(() => el.classList.remove(cls), 3500);
 }
 
+// ---- Screens: setup check (?debug=1) ---------------------------------------
+function goDebug() {
+  stopEverything();
+  ui = null;
+  const { node, cleanup } = buildSetupCheck(h);
+  state.cleanup = cleanup;
+  show(node, h('div', { class: 'btn-row' }, btn(UI.home, () => goHome(), '')));
+}
+
 // ---- Init ------------------------------------------------------------------
 function init() {
   setBubbleHandler((b) => {
@@ -709,7 +721,8 @@ function init() {
   $('demo-toggle').addEventListener('change', (e) => setDemo(e.target.checked));
   $('brand').addEventListener('click', () => goHome());
   if (new URLSearchParams(location.search).get('demo') === '1') setDemo(true);
-  goHome();
+  if (new URLSearchParams(location.search).get('debug') === '1') goDebug();
+  else goHome();
 }
 
 try {

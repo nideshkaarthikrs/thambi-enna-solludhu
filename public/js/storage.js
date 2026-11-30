@@ -170,3 +170,17 @@ export function weakestSound(stats) {
   }
   return worst;
 }
+
+// ---- Small settings (e.g. noise threshold) ---------------------------------
+export function getSetting(name, fallback) {
+  try {
+    const raw = rawGet(`tes.v1.${name}`);
+    if (raw === null) return fallback;
+    const v = JSON.parse(raw);
+    return v === null || v === undefined ? fallback : v;
+  } catch {
+    return fallback;
+  }
+}
+export function setSetting(name, value) { rawSet(`tes.v1.${name}`, JSON.stringify(value)); }
+export function clearSetting(name) { rawRemove(`tes.v1.${name}`); }

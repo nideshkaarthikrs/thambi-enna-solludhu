@@ -4,9 +4,17 @@
 // The browser implementations below are the defaults. A different provider
 // (e.g. a server-side one) can be plugged in with setProviders().
 import { PHRASES } from './content.js';
+import { getSetting, setSetting, clearSetting } from './storage.js';
 
 // Average level above this (dBFS) means the room is too noisy to score.
+// This is the default; the Setup check screen can override it (saved locally).
 export const NOISE_THRESHOLD_DB = -35;
+export function getNoiseThreshold() {
+  const v = Number(getSetting('noiseThreshold', NOISE_THRESHOLD_DB));
+  return Number.isFinite(v) ? v : NOISE_THRESHOLD_DB;
+}
+export function setNoiseThreshold(db) { setSetting('noiseThreshold', Number(db)); }
+export function resetNoiseThreshold() { clearSetting('noiseThreshold'); }
 
 // Pause after the app's own voice before opening the mic, so its tail isn't captured.
 export const ECHO_GUARD_MS = 300;
@@ -280,7 +288,7 @@ async function checkNoise() {
       n++;
     }
     const rms = n ? sum / n : 0;
-    return { db: rms > 0 ? 20 * Math.log10(rms) : -100 };
+    return { db: rms > 0 ? 20 * Math.log10(rms) : -100, threshold: getNoiseThreshold() };
   } catch (e) {
     const name = e && e.name;
     if (name === 'NotAllowedError' || name === 'SecurityError') return { error: 'denied' };
