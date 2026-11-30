@@ -1,0 +1,15 @@
+{
+  "name": "thambi-enna-solludhu",
+  "version": "0.1.0",
+  "description": "Thambi Enna Solludhu? - voice-first daily speech practice for Tamil-speaking children",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "express": "4.22.3"
+  }
+}
