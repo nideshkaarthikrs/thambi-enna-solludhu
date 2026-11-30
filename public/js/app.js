@@ -143,7 +143,7 @@ function setDemo(on) {
   $('demo-toggle').checked = on;
   $('demo-panel').hidden = !on;
   $('demo-ribbon').hidden = !on;
-  document.body.style.paddingBottom = on ? '140px' : '';
+  document.body.classList.toggle('demo', on);
   renderBanners();
   if (document.querySelector('.parent')) goParent();
 }
@@ -229,6 +229,7 @@ function setStatus(kind, { demo = false, extra = null } = {}) {
   if (!ui) return;
   const [icon, ta, en] = STATUS[kind];
   ui.status.dataset.phase = kind;
+  try { ui.status.scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ }
   ui.status.replaceChildren(
     h('div', { class: `circle ${kind}`, 'aria-hidden': 'true' }, icon),
     h('div', { class: 'status-label' }, ta, h('small', null, demo && kind === 'listening' ? 'Demo: pick an answer below' : en)),
@@ -712,6 +713,12 @@ function init() {
     el.hidden = false;
   });
   initDemoPanel();
+  try {
+    const dock = $('dock');
+    const setH = () => document.documentElement.style.setProperty('--dock-h', `${dock.offsetHeight}px`);
+    setH();
+    if (window.ResizeObserver) new ResizeObserver(setH).observe(dock);
+  } catch { /* ignore */ }
   store.ensureSeeded();
 
   if (!support.secure || !support.mic) setBanner('insecure');
